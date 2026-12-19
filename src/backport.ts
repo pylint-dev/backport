@@ -76,6 +76,37 @@ const warnIfSquashIsNotTheOnlyAllowedMergeMethod = async ({
   }
 };
 
+const getMilestoneNumber = async ({
+  github,
+  milestoneRegExp,
+  owner,
+  repo,
+}: Readonly<{
+  github: InstanceType<typeof GitHub>;
+  milestoneRegExp: RegExp;
+  owner: string;
+  repo: string;
+}>): Promise<number | undefined> => {
+  const milestones = await github.paginate(
+    "GET /repos/{owner}/{repo}/milestones",
+    { owner, per_page: 100, repo, state: "open" },
+  );
+  const [lowest] = milestones
+    .filter(({ title }) => milestoneRegExp.test(title))
+    .toSorted((a, b) =>
+      a.title.localeCompare(b.title, "en", { numeric: true }),
+    );
+
+  if (!lowest) {
+    warning(
+      `No open milestone matches "${String(milestoneRegExp)}": the backport PR gets no milestone.`,
+    );
+    return;
+  }
+
+  return lowest.number;
+};
+
 const backportOnce = async ({
   base,
   body,
@@ -83,6 +114,7 @@ const backportOnce = async ({
   github,
   head,
   labels,
+  milestone,
   owner,
   repo,
   title,
@@ -93,6 +125,7 @@ const backportOnce = async ({
   github: InstanceType<typeof GitHub>;
   head: string;
   labels: readonly string[];
+  milestone: number | undefined;
   owner: string;
   repo: string;
   title: string;
@@ -131,6 +164,15 @@ const backportOnce = async ({
         repo,
       },
     );
+  }
+
+  if (milestone !== undefined) {
+    await github.request("PATCH /repos/{owner}/{repo}/issues/{issue_number}", {
+      issue_number: number,
+      milestone,
+      owner,
+      repo,
+    });
   }
 
   info(`PR #${number} has been created.`);
@@ -181,6 +223,7 @@ const backport = async ({
   getBody,
   getHead,
   getLabels,
+  getMilestoneRegExp,
   getTitle,
   labelRegExp,
   payload,
@@ -211,6 +254,12 @@ const backport = async ({
       labels: readonly string[];
     }>,
   ) => string[];
+  getMilestoneRegExp:
+    | ((
+        // eslint-disable-next-line no-unused-vars
+        props: Readonly<{ base: string }>,
+      ) => RegExp)
+    | undefined;
   getTitle: (
     // eslint-disable-next-line no-unused-vars
     props: Readonly<{
@@ -290,6 +339,14 @@ const backport = async ({
     // eslint-disable-next-line no-await-in-loop
     await group(`Backporting to ${base} on ${head}.`, async () => {
       try {
+        const milestone = getMilestoneRegExp
+          ? await getMilestoneNumber({
+              github,
+              milestoneRegExp: getMilestoneRegExp({ base }),
+              owner,
+              repo,
+            })
+          : undefined;
         const backportPullRequestNumber = await backportOnce({
           base,
           body,
@@ -297,6 +354,7 @@ const backport = async ({
           github,
           head,
           labels,
+          milestone,
           owner,
           repo,
           title,

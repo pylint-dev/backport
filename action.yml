@@ -45,6 +45,16 @@ inputs:
         - base: backport PR's base branch
         - labels: array containing the original PR's labels, excluding those matching `label_pattern`.
     default: "[]"
+  milestone_pattern:
+    description: >
+      Lodash template compiling to a regular expression.
+      The backport PR gets the open milestone whose title matches it, the lowest one
+      if several match (numbers in titles are compared as numbers, so `4.2.2` comes
+      before `4.2.10`). Leave empty, the default, to set no milestone.
+
+      The data properties are:
+        - base: backport PR's base branch
+    default: ""
   title_template:
     description: >
       Lodash template for the backport PR's title.

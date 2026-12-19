@@ -31,6 +31,14 @@ const run = async () => {
       }
     };
 
+    const milestonePattern = getInput("milestone_pattern");
+    const _getMilestoneRegExp = template(milestonePattern);
+    const getMilestoneRegExp = milestonePattern
+      ? ({ base }: Readonly<{ base: string }>): RegExp =>
+          // eslint-disable-next-line require-unicode-regexp
+          new RegExp(_getMilestoneRegExp({ base }))
+      : undefined;
+
     const labelPattern = getInput("label_pattern");
     // eslint-disable-next-line require-unicode-regexp
     const labelRegExp = new RegExp(labelPattern);
@@ -56,6 +64,7 @@ const run = async () => {
       getBody,
       getHead,
       getLabels,
+      getMilestoneRegExp,
       getTitle,
       labelRegExp,
       payload,
